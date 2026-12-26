@@ -27,6 +27,17 @@ Tänk på ett hotell. HTML är byggnaden, CSS är inredningen och JavaScript är
 | `rost.js` | Skiljer tal från annat ljud |
 | `rost-vikter.js` | Röstmodellens siffror |
 
+## Innan du testar: ställ in din iPhone
+
+1. **Versionen.** Gå till **Inställningar → Allmänt → Om**. Du behöver iOS 18.4 eller senare.
+2. **Hemskärmen.** Öppna adressen i Safari, tryck **Dela → Lägg till på hemskärmen**, slå på **Öppna som webbapp** och tryck **Lägg till**. Öppna sedan alltid Nattprat därifrån.
+3. **Strömsparläget av.** Gå till **Inställningar → Batteri**. På iPhone 15 och senare ligger det under **Strömläge**. Läget kan göra att skärmen släcks.
+4. **Ljusstyrkan ner.** Dra ner reglaget i Kontrollcenter.
+5. **Stör ej på.** Annars kan ett samtal bryta lyssnandet.
+6. **Bluetooth-hörlurar från.** Är hörlurar anslutna kan telefonen lyssna med deras mikrofon.
+
+Testläget (`#test`) följer inte med till hemskärmen. Kör därför de snabba testerna i Safari, och test 1 och 2 i steg 2 från hemskärmen.
+
 ## Steg 1: lyssna och spela in
 
 **Filer:** `mikrofon.js`, `ljudarbetare.js`, `nattvakt.js`, `ljudkod.js`
@@ -70,10 +81,12 @@ Ljudet kommer i **rutor** (frames) på 32 millisekunder. `nattvakt.js` räknar u
 
 ### Testa på telefonen
 
-1. **Vaken skärm:** sätt telefonens skärmsläckare på kortast möjliga tid. Starta natten och rör inte telefonen på 5 minuter. Skärmen ska fortfarande vara tänd.
+1. **Vaken skärm:** gå till **Inställningar → Visning och ljusstyrka → Lås automatiskt** och välj 30 sekunder. Starta natten och rör inte telefonen på 5 minuter. Skärmen ska fortfarande vara tänd.
 2. **Samtal:** ring telefonen från en annan telefon, svara och lägg på. Gå tillbaka till sidan. Den ska visa **Lyssnar** igen, och på morgonen står det om något bröts.
-3. **Krasch:** börja prata och stäng webbläsaren mitt i meningen från telefonens applista. Öppna Nattprat igen. Du ska få frågan **Fortsätt natten**, och klippet ska finnas under Morgon.
+3. **Krasch:** börja prata och svep bort appen mitt i meningen, som när du stänger vilken app som helst. Öppna Nattprat igen. Du ska få frågan **Fortsätt natten**, och klippet ska finnas under Morgon.
 4. **Låst skärm:** starta, lås telefonen med strömknappen, prata, lås upp och stoppa. Då vet du hur just din telefon beter sig. Räkna inte med att det fungerar.
+
+5. **Väckarklockan:** ställ ett larm två minuter fram medan appen lyssnar. Kontrollera att det låter som vanligt innan du litar på det en vardag.
 
 Kör sedan ett par timmar en kväll med laddaren i, innan du litar på appen en hel natt. Känn på telefonen: den ska vara ljummen, inte het.
 

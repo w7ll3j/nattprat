@@ -30,7 +30,6 @@ export class Morgonvy {
     this.ljud.addEventListener('ended', () => this.#uppspelningSlut());
     this.ljud.addEventListener('pause', () => this.#visaSpelknapp());
     this.ljud.addEventListener('play', () => this.#visaSpelknapp());
-    this.tystUrl = URL.createObjectURL(gorWav([new Int16Array(160)], 0.01));
 
     $('aldre').onclick = () => this.#bytNatt(-1);
     $('nyare').onclick = () => this.#bytNatt(1);
@@ -238,16 +237,20 @@ export class Morgonvy {
     }
     this.stoppaLjud();
     this.spelas = k;
-    // iPhone släpper bara fram ljud direkt efter en tryckning. Därför startas ett tyst
-    // ljud först, och byts mot klippet när det har dekrypterats.
-    this.ljud.src = this.tystUrl;
-    this.ljud.play().catch(() => {});
+    // iPhone släpper bara fram ljud efter en tryckning. load() körs därför direkt i tryckningen.
+    // Då är spelaren upplåst och får starta strax efteråt, när klippet har dekrypterats.
+    this.ljud.load();
     try {
       const bitar = (await this.lager.hamtaLjud(k.id)).map(packaUpp);
       if (this.spelas !== k) return;     // du hann trycka på ett annat klipp
       this.url = URL.createObjectURL(gorWav(bitar, k.langd));
       this.ljud.src = this.url;
-      this.ljud.currentTime = fran;
+      if (fran) {
+        // Hoppa först när spelaren vet hur långt klippet är.
+        this.ljud.addEventListener('loadedmetadata', () => {
+          if (this.spelas === k) this.ljud.currentTime = fran;
+        }, { once: true });
+      }
       await this.ljud.play();
     } catch (fel) {
       if (this.spelas !== k || fel.name === 'AbortError') return;

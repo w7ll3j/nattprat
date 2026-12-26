@@ -10,6 +10,9 @@
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="no-referrer">
+<!-- iPhone: öppna utan Safaris knappar och låt den svarta bakgrunden gå hela vägen upp. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Spelar in när du pratar i sömnen. Allt stannar på telefonen.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikoner/ikon-192.png">
@@ -33,6 +36,12 @@
 <section id="vy-forst" class="vy" hidden>
   <h1>Nattprat</h1>
   <p class="ingress">Spelar in när du pratar i sömnen och låter dig lyssna på morgonen.</p>
+
+  <div id="forst-hemskarm" class="ruta" hidden>
+    <h2>Lägg till på hemskärmen först</h2>
+    <p>Du har öppnat sidan i Safari. Tryck på Dela, välj Lägg till på hemskärmen och slå på Öppna som webbapp. Öppna sedan Nattprat därifrån.</p>
+    <p>Appen på hemskärmen har egen lagring. Klipp och kod från Safari följer inte med, så gör det innan du fortsätter.</p>
+  </div>
 
   <h2>Berätta för andra i rummet</h2>
   <p>Mikrofonen hör alla som är i rummet, inte bara dig. Säg till den som sover där innan du startar.</p>

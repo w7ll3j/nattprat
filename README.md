@@ -9,8 +9,9 @@ Mikrofonen fungerar bara på en säker adress (`https://`). GitHub Pages ger en 
 1. Skapa ett publikt repo som heter `nattprat` på GitHub.
 2. Välj **Add file → Upload files**. Dra in allt som ligger i den här mappen, även undermapparna, och tryck **Commit changes**.
 3. Gå till **Settings → Pages**. Välj **Deploy from a branch**, `main` och `/ (root)`, och tryck **Save**.
-4. Öppna `https://DITT-NAMN.github.io/nattprat/` i telefonen efter någon minut.
-5. Lägg till sidan på hemskärmen från webbläsarens meny.
+4. Vänta någon minut och öppna `https://DITT-NAMN.github.io/nattprat/` i Safari på iPhone.
+5. Tryck **Dela → Lägg till på hemskärmen**. Slå på **Öppna som webbapp** och tryck **Lägg till**.
+6. Öppna Nattprat från hemskärmen och gör klart första starten där, inte i Safari.
 
 Repot innehåller bara appens kod. Inspelningarna hamnar aldrig där.
 
@@ -36,7 +37,9 @@ Hur koden fungerar och hur du testar varje steg står i [GUIDE.md](GUIDE.md).
 ## Antaganden
 
 - Telefonen ligger med skärmen på hela natten. En webbsida får inte lita på att mikrofonen fungerar när skärmen är låst.
-- På iPhone krävs minst iOS 16.4, eller iOS 18.4 om appen startas från hemskärmen. Annars går skärmen inte att hålla vaken.
+- Vaken skärm kräver iOS 18.4 eller senare när appen startas från hemskärmen. I Safari räcker 16.4.
+- Safari raderar sidors lagring efter sju dagar utan besök. Appar på hemskärmen är undantagna.
+- Appen på hemskärmen och sidan i Safari har var sin lagring. Klipp och kod delas inte.
 - Gamla klipp raderas när appen öppnas, inte av sig själva i bakgrunden.
 - Alla sidor under samma `DITT-NAMN.github.io` delar lagring i webbläsaren. Lägg inte upp främmande kod på en annan sida där.
 - Rensar du webbläsarens data försvinner klippen. Det finns ingen säkerhetskopia.

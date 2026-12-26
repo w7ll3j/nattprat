@@ -14,6 +14,8 @@ const KANSLIGHET = {
 };
 const GB = 1024 ** 3;
 const LITE_PLATS = 0.5 * GB;
+// Finns bara på Apples enheter. false betyder: öppnad i Safari och inte från hemskärmen.
+const I_SAFARI = navigator.standalone === false;
 const TESTLAGE = location.hash === '#test';   // mäter bakgrunden i 5 sekunder i stället för 60
 
 const lager = new Lager();
@@ -67,6 +69,10 @@ async function kontrollera() {
     nej: ['varna', 'Webbläsaren vägrar hålla skärmen vaken. Stäng av energisparläge, eller sätt telefonens skärmsläckare på Aldrig.'],
     okant: ['okant', 'Prövas när du trycker på Starta natten.'],
   }[await kanHallaVaken()]);
+
+  if (I_SAFARI) {
+    lagg('Hemskärm', 'varna', 'Appen är öppen i Safari. Lägg till den på hemskärmen och öppna den därifrån. Annars kan Safari radera klippen efter sju dagar.');
+  }
 
   // Batteriet går bara att läsa i Chrome, Edge och Samsung Internet.
   const batteri = await navigator.getBattery?.().catch(() => null);
@@ -329,6 +335,7 @@ async function borja() {
   } catch {
     rost = null;
   }
+  $('forst-hemskarm').hidden = !I_SAFARI;
   if (!lager.finns) visa('forst');
   else if (lager.harKod) visa('kod');
   else { await lager.lasUpp(); await oppna(); }
