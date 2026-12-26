@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Nattprat</title>
+<!-- Säkerhetsregel (Content Security Policy): sidan får bara ladda sina egna filer och
+     får inte ansluta någon annanstans. Webbläsaren stoppar allt annat, även om koden hade ett fel. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Spelar in när du pratar i sömnen. Allt stannar på telefonen.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikoner/ikon-192.png">
+<link rel="apple-touch-icon" href="ikoner/ikon-180.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true">
+  <symbol id="i-spela" viewBox="0 0 24 24"><path d="M8 5.2v13.6c0 .8.9 1.3 1.5.8l10-6.8c.6-.4.6-1.2 0-1.6l-10-6.8c-.6-.5-1.5 0-1.5.8z"/></symbol>
+  <symbol id="i-paus" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></symbol>
+  <symbol id="i-stjarna" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+  <symbol id="i-papperskorg" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></symbol>
+  <symbol id="i-vanster" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-hoger" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
+</svg>
+
+<main>
+
+<!-- Första start -->
+<section id="vy-forst" class="vy" hidden>
+  <h1>Nattprat</h1>
+  <p class="ingress">Spelar in när du pratar i sömnen och låter dig lyssna på morgonen.</p>
+
+  <h2>Berätta för andra i rummet</h2>
+  <p>Mikrofonen hör alla som är i rummet, inte bara dig. Säg till den som sover där innan du startar.</p>
+  <label class="kryss"><input type="checkbox" id="har-berattat"><span>Jag sover ensam, eller har berättat</span></label>
+
+  <h2>Behörigheter</h2>
+  <p>Appen ber om en enda sak: mikrofonen, för att kunna höra dig. Frågan kommer när du startar första natten.</p>
+  <p>Inspelningarna krypteras och stannar i den här webbläsaren. Det finns inget konto och inget skickas iväg.</p>
+
+  <h2>Kod för att lyssna</h2>
+  <p>Med en kod kan ingen annan som lånar telefonen lyssna. Glömmer du koden går klippen inte att få tillbaka.</p>
+  <form id="skapa-form">
+    <label for="ny-kod">Kod, minst 6 tecken</label>
+    <input id="ny-kod" type="password" autocomplete="new-password" minlength="6">
+    <p id="skapa-fel" class="fel" role="alert"></p>
+    <button class="stor" type="submit">Fortsätt med kod</button>
+    <button class="lank" type="button" id="utan-kod">Fortsätt utan kod</button>
+  </form>
+</section>
+
+<!-- Lås upp -->
+<section id="vy-kod" class="vy" hidden>
+  <h1>Nattprat är låst</h1>
+  <form id="las-form">
+    <label for="kod">Din kod</label>
+    <input id="kod" type="password" autocomplete="current-password">
+    <p id="las-fel" class="fel" role="alert"></p>
+    <button class="stor" type="submit">Lås upp</button>
+  </form>
+</section>
+
+<!-- Kväll -->
+<section id="vy-kvall" class="vy" hidden>
+  <h1>God natt</h1>
+  <p class="ingress">Appen lyssnar inte just nu.</p>
+
+  <div id="fortsatt" class="ruta" hidden>
+    <p id="fortsatt-text"></p>
+    <button id="fortsatt-knapp">Fortsätt natten</button>
+  </div>
+
+  <h2>Kontroll inför natten</h2>
+  <ul id="kontroller"></ul>
+
+  <h2>Så lägger du telefonen</h2>
+  <ul class="rad">
+    <li>Ovanpå nattduksbordet med mikrofonen fri. Aldrig under kudden, den blir varm.</li>
+    <li>Dra ner ljusstyrkan helt och slå på Stör ej.</li>
+    <li>Lås inte telefonen. Då slutar appen att lyssna.</li>
+  </ul>
+
+  <h2><label for="kanslighet">Känslighet</label></h2>
+  <input id="kanslighet" type="range" min="1" max="5" step="1">
+  <p id="kanslighet-text" class="dov"></p>
+
+  <details>
+    <summary>Lagring och kod</summary>
+    <p id="lagring-text"></p>
+    <p id="kod-text"></p>
+    <button id="radera-allt">Radera allt och börja om</button>
+  </details>
+
+  <div class="fast"><button id="starta" class="stor">Starta natten</button></div>
+</section>
+
+<!-- Natt -->
+<section id="vy-natt" hidden>
+  <div id="natt-mitt">
+    <p id="natt-klocka"></p>
+    <p id="natt-lage" role="status"></p>
+    <p id="natt-fel"></p>
+  </div>
+  <div id="natt-kontroller">
+    <div id="matare" aria-hidden="true"><i id="matare-niva"></i><i id="matare-troskel"></i></div>
+    <p id="matare-text"></p>
+    <button id="stoppa"><span>Håll in för att stoppa</span></button>
+  </div>
+</section>
+
+<!-- Morgon -->
+<section id="vy-morgon" class="vy" hidden>
+  <div id="natt-val">
+    <button id="aldre" class="ikon" aria-label="Föregående natt"><svg class="streck"><use href="#i-vanster"/></svg></button>
+    <h1 id="natt-namn"></h1>
+    <button id="nyare" class="ikon" aria-label="Nästa natt"><svg class="streck"><use href="#i-hoger"/></svg></button>
+  </div>
+  <p id="natt-summa" class="ingress"></p>
+  <div id="landskap" aria-hidden="true"></div>
+  <ul id="handelser"></ul>
+  <div id="filter" role="group" aria-label="Visa"></div>
+  <ol id="klipplista"></ol>
+  <button id="radera-visade" hidden></button>
+</section>
+
+</main>
+
+<nav id="flikar" hidden>
+  <button data-vy="kvall">Kväll</button>
+  <button data-vy="morgon">Morgon</button>
+</nav>
+
+<dialog id="dialog">
+  <h2 id="dialog-rubrik"></h2>
+  <ul id="dialog-lista" class="rad"></ul>
+  <div class="knappar">
+    <button id="dialog-nej"></button>
+    <button id="dialog-ja" class="stor"></button>
+  </div>
+</dialog>
+
+<noscript>Nattprat behöver JavaScript för att kunna lyssna.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
