@@ -50,11 +50,14 @@ class Ljudarbetare extends AudioWorkletProcessor {
 
   // Webbläsaren anropar process ungefär 375 gånger per sekund med 128 nya prover.
   process(ingangar) {
-    const kanal = ingangar[0][0];
-    if (!kanal) return true;     // mikrofonen ger inget just nu, men håll arbetaren vid liv
+    const kanaler = ingangar[0];
+    if (!kanaler.length) return true;     // mikrofonen ger inget just nu, men håll arbetaren vid liv
 
-    for (let n = 0; n < kanal.length; n++) {
-      this.historik[this.plats] = kanal[n];
+    for (let n = 0; n < kanaler[0].length; n++) {
+      // iPhone kan ge två kanaler med ljud i bara den ena. Därför läggs de ihop.
+      let prov = 0;
+      for (const kanal of kanaler) prov += kanal[n];
+      this.historik[this.plats] = prov;
       this.plats = (this.plats + 1) % BREDD;
       this.fas += this.upp;
       while (this.fas >= this.ner) {

@@ -10,13 +10,17 @@ export const RUTOR_PER_SEK = TAKT / RUTA;     // 31,25
 export const RUTOR_PER_BIT = 32;              // en bit är drygt en sekund ljud
 
 // Känslighet 1–5: hur många decibel över bakgrunden ett ljud måste vara.
-export const MARGINAL = { 1: 20, 2: 15, 3: 11, 4: 8, 5: 5 };
+const MARGINAL = { 1: 18, 2: 13, 3: 9, 4: 6, 5: 4 };
 
 const FORBUFFERT = Math.ceil(3 * RUTOR_PER_SEK);        // de senaste 3 sekunderna
 const EFTERKLANG = Math.ceil(2 * RUTOR_PER_SEK);        // spara 2 sekunder efter sista ljudet
 const LANGSTA_KLIPP = Math.ceil(600 * RUTOR_PER_SEK);   // dela långa ljud var tionde minut
 const BAKGRUNDSMINNE = Math.ceil(300 * RUTOR_PER_SEK);  // bakgrunden räknas på 5 minuter
 const RUTOR_PER_STAPEL = 16;                            // ljudkurvan får en stapel per halv sekund
+
+const LAGSTA_BAKGRUND = -115;   // lägre än så blir ingen riktig mikrofon
+const MAL_BAKGRUND = -60;       // bakgrunden förstärks till ungefär den här nivån
+const HOGSTA_FORSTARKNING = 55; // decibel
 
 const TAL_PA = 0.6;      // modellen måste vara så här säker för att tal ska börja
 const TAL_AV = 0.45;     // under det här räknas talet som slut
@@ -25,8 +29,9 @@ const TAL_MINST = 12;    // och talet måste vara minst 12 rutor (0,38 s) långt
 
 export class Nattvakt {
   constructor({ kanslighet, kalibreraSek = 60, tystnadSek = 10, rost, paStart, paBit, paSlut }) {
-    this.marginal = MARGINAL[kanslighet];
-    this.kvarAttKalibrera = Math.round(kalibreraSek * RUTOR_PER_SEK);
+    this.kanslighet = kanslighet;
+    this.matning = Math.round(kalibreraSek * RUTOR_PER_SEK);
+    this.rutor = 0;              // hur många rutor som har kommit sedan start
     this.tystnad = Math.round(tystnadSek * RUTOR_PER_SEK);
     this.rost = rost;            // Rostdetektor, eller null om modellen inte gick att ladda
     this.paStart = paStart;
@@ -36,46 +41,64 @@ export class Nattvakt {
     this.nivaer = [];            // ljudnivåer från de senaste fem minuterna
     this.forbuffert = [];        // de senaste tre sekunderna, bara i arbetsminnet
     this.nyligen = [];           // var de senaste åtta rutorna över tröskeln?
+    this.talNyligen = [];        // lät de senaste tolv rutorna som tal?
+    this.tal = 0;                // hur säker röstmodellen är just nu, 0–1
+    this.forstarkning = 1;
     this.klipp = null;
     this.bakgrund = null;
-    this.troskel = null;
     this.niva = -100;
     this.hp = [0, 0, 0, 0];      // minne för filtret i #mat
-    this.rutorSedanMatning = 0;
   }
 
   get lage() {
-    if (this.kvarAttKalibrera > 0) return 'kalibrerar';
-    return this.klipp ? 'spelar in' : 'lyssnar';
+    if (this.klipp) return 'spelar in';
+    return this.rutor < this.matning ? 'kalibrerar' : 'lyssnar';
   }
 
-  taEmot(ruta, nu) {
-    this.niva = this.#mat(ruta);
-    this.nivaer.push(this.niva);
+  get troskel() {
+    return this.bakgrund === null ? null : this.bakgrund + MARGINAL[this.kanslighet];
+  }
+
+  taEmot(raRuta, nu) {
+    this.rutor++;
+    this.niva = this.#mat(raRuta);
+    // Den allra första halva sekunden är mikrofonen på väg att vakna. Räkna inte med den,
+    // och inte heller med helt tomma rutor.
+    if (this.rutor > 16 && raRuta.some((v) => v !== 0)) this.nivaer.push(this.niva);
     if (this.nivaer.length > BAKGRUNDSMINNE) this.nivaer.shift();
 
-    if (this.kvarAttKalibrera > 0) {
-      this.#minns(ruta);
-      if (--this.kvarAttKalibrera === 0) this.#raknaTroskel();
-      return;
-    }
-    // Bakgrunden kan ändras under natten (regn, fläkt), så räkna om var 30:e sekund.
-    if (++this.rutorSedanMatning > 30 * RUTOR_PER_SEK) this.#raknaTroskel();
+    // Räkna om bakgrunden varje sekund under första minuten, och sedan var 30:e sekund.
+    const ofta = this.rutor < this.matning ? 1 : 30;
+    if (this.nivaer.length >= 32 && this.rutor % Math.round(ofta * RUTOR_PER_SEK) === 0) this.#matBakgrund();
 
-    // Minst 3 av de 8 senaste rutorna måste vara över tröskeln. Då räknas inte ett enda knäpp.
-    this.nyligen.push(this.niva > this.troskel);
-    if (this.nyligen.length > 8) this.nyligen.shift();
-    const hors = this.nyligen.filter(Boolean).length >= 3;
+    const ruta = this.#forstark(raRuta);
+    this.tal = this.rost ? this.rost.sannolikhet(ruta) : 0;
 
+    // Det finns två sätt att väcka inspelningen:
+    // 1. Ljudet är starkt. Minst 3 av 8 rutor över tröskeln, så att ett enda knäpp inte räknas.
+    // 2. Det låter som tal. Minst 8 av 12 rutor, oavsett hur svagt ljudet är.
+    const minns = (lista, sant, antal) => {
+      lista.push(sant);
+      if (lista.length > antal) lista.shift();
+      return lista.filter(Boolean).length;
+    };
+    const starkt = minns(this.nyligen, this.bakgrund !== null && this.niva > this.troskel, 8) >= 3;
+    const prat = minns(this.talNyligen, this.tal >= TAL_PA, 12) >= 8;
+    this.hors = starkt || prat;
+
+    const del = { ruta, niva: this.niva, tal: this.tal };
     if (!this.klipp) {
-      this.#minns(ruta);
-      if (hors) this.#borja(nu);
+      this.forbuffert.push(del);         // ringbufferten: ny ruta in, äldsta rutan ut
+      if (this.forbuffert.length > FORBUFFERT) this.forbuffert.shift();
+      if (this.hors) this.#borja(nu);
+      // Röstmodellens korttidsminne töms ibland när det är tyst, så att det inte driver iväg.
+      else if (this.rutor % (60 * 32) === 0 && this.tal < 0.2) this.rost?.nollstall();
       return;
     }
 
-    this.#laggTill(ruta, this.niva);
+    this.#laggTill(del);
     const k = this.klipp;
-    if (hors) k.sistLjud = k.rutor;
+    if (this.hors) k.sistLjud = k.rutor;
     if (k.rutor - k.sistLjud >= this.tystnad) this.#avsluta();
     else if (k.rutor >= LANGSTA_KLIPP) this.#dela(nu);
   }
@@ -92,22 +115,27 @@ export class Nattvakt {
       summa += y2 * y2;
     }
     this.hp = [x1, y1, x2, y2];
-    return 10 * Math.log10(summa / ruta.length + 1e-10);
+    return 10 * Math.log10(summa / ruta.length + 1e-12);
   }
 
-  // Sortera nivåerna och ta värdet 30 % in i listan. Då påverkas svaret inte av att
-  // du bökar till täcket under den första minuten, som ett medelvärde skulle göra.
-  #raknaTroskel() {
-    this.rutorSedanMatning = 0;
+  // Sortera nivåerna och ta värdet 10 % in i listan. Det är rummet när det är som tystast.
+  // Pratar du eller bökar med täcket under mätningen påverkas svaret nästan inte,
+  // för det finns alltid korta pauser. Ett medelvärde skulle ha blivit alldeles för högt.
+  #matBakgrund() {
     const sorterad = Float32Array.from(this.nivaer).sort();
-    this.bakgrund = Math.max(sorterad[Math.floor(sorterad.length * 0.3)], -78);
-    this.troskel = this.bakgrund + this.marginal;
+    this.bakgrund = Math.max(sorterad[Math.floor(sorterad.length * 0.1)], LAGSTA_BAKGRUND);
+
+    // Mikrofonen i en iPhone är svag när Safaris egen förstärkning är avstängd.
+    // Därför förstärker vi själva, lika mycket hela klippet så att volymen inte hoppar.
+    if (!this.klipp) {
+      const db = Math.min(HOGSTA_FORSTARKNING, Math.max(0, MAL_BAKGRUND - this.bakgrund));
+      this.forstarkning = 10 ** (db / 20);
+    }
   }
 
-  // Ringbufferten: ny ruta in, äldsta rutan ut. Det som faller ut är borta för alltid.
-  #minns(ruta) {
-    this.forbuffert.push(ruta);
-    if (this.forbuffert.length > FORBUFFERT) this.forbuffert.shift();
+  // tanh böjer av toppar mjukt mot 1. Ett plötsligt skrik låter då dämpat i stället för sprucket.
+  #forstark(ruta) {
+    return ruta.map((x) => Math.tanh(x * this.forstarkning));
   }
 
   #nyttKlipp(start) {
@@ -119,24 +147,23 @@ export class Nattvakt {
 
   #borja(nu) {
     this.#nyttKlipp(nu - (this.forbuffert.length / RUTOR_PER_SEK) * 1000);
-    this.rost?.nollstall();
     this.paStart(this.#beskriv(false));
-    for (const ruta of this.forbuffert) this.#laggTill(ruta, null);
+    for (const del of this.forbuffert) this.#laggTill(del);
     this.klipp.sistLjud = this.klipp.rutor;
     this.forbuffert = [];
   }
 
-  #laggTill(ruta, niva) {
+  #laggTill({ ruta, niva, tal }) {
     const k = this.klipp;
     k.hink.push(ruta);
     k.rutor++;
 
-    k.stapel = Math.max(k.stapel, niva ?? rutniva(ruta));
+    k.stapel = Math.max(k.stapel, niva);
     if (k.rutor % RUTOR_PER_STAPEL === 0) {
       k.staplar.push(Math.round(k.stapel));
       k.stapel = -100;
     }
-    if (this.rost) this.#kollaTal(this.rost.sannolikhet(ruta));
+    this.#kollaTal(tal);
     if (k.hink.length === RUTOR_PER_BIT) this.#skickaBit();
   }
 
@@ -188,6 +215,7 @@ export class Nattvakt {
     this.paSlut(beskrivning, Math.ceil(rutor / RUTOR_PER_BIT));
     this.klipp = null;
     this.nyligen = [];
+    this.talNyligen = [];
   }
 
   // Tio minuter i sträck: spara det vi har och fortsätt direkt i ett nytt klipp.
@@ -206,11 +234,6 @@ export class Nattvakt {
     if (this.klipp) this.#avsluta(undefined, avbruten);
     this.forbuffert = [];
     this.nyligen = [];
+    this.talNyligen = [];
   }
 }
-
-const rutniva = (ruta) => {
-  let summa = 0;
-  for (const x of ruta) summa += x * x;
-  return 10 * Math.log10(summa / ruta.length + 1e-10);
-};

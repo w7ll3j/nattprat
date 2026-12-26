@@ -2,7 +2,7 @@
 // Det enda den gör är att spara appens egna filer, så att Nattprat startar utan internet.
 // Byt siffran i VERSION när du har ändrat någon fil, annars visas den gamla versionen.
 
-const VERSION = 'nattprat-2';
+const VERSION = 'nattprat-3';
 const FILER = [
   './', 'index.html', 'stil.css', 'manifest.webmanifest', 'typsnitt/familjen-grotesk.woff2',
   'ikoner/ikon-180.png', 'ikoner/ikon-192.png', 'ikoner/ikon-512.png',

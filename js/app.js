@@ -106,7 +106,8 @@ async function visaKontroller() {
     el('li', { class: k.lage }, el('b', {}, k.namn), el('span', {}, k.text))));
 
   const fast = await navigator.storage?.persisted?.().catch(() => false);
-  $('lagring-text').textContent = `Klipp raderas efter ${DAGAR} dagar när du öppnar appen. Favoriter ligger kvar. ${fast
+  const version = (await self.caches?.keys().catch(() => []))?.find((n) => n.startsWith('nattprat-'));
+  $('lagring-text').textContent = `${version ? `Version ${version.slice(9)}. ` : ''}Klipp raderas efter ${DAGAR} dagar när du öppnar appen. Favoriter ligger kvar. ${fast
     ? 'Webbläsaren har lovat att inte rensa dem på egen hand.'
     : 'Webbläsaren kan rensa klipp om platsen tar slut eller om sidan inte används på länge. Lägg till sidan på hemskärmen för att minska risken.'}`;
 }
@@ -182,13 +183,15 @@ function visaNatt() {
   }
 
   if ($('vy-natt').classList.contains('vilar')) return;
-  const plats = (db) => Math.min(1, Math.max(0, (db + 90) / 80));    // −90 dB till −10 dB
+  // Mätaren börjar strax under rummets bakgrundsljud. Då syns utslagen även om mikrofonen är svag.
+  const botten = (vakt.bakgrund ?? -95) - 5;
+  const plats = (db) => Math.min(1, Math.max(0, (db - botten) / 50));
   $('matare-niva').style.transform = `scaleX(${plats(vakt.niva)})`;
-  $('matare-troskel').style.left = `${plats(vakt.troskel ?? -10) * 100}%`;
+  $('matare-troskel').style.left = `${plats(vakt.troskel ?? 0) * 100}%`;
   const antal = pass.antalKlipp === 1 ? '1 klipp' : `${pass.antalKlipp} klipp`;
   const db = (v) => `${Math.round(v)} dB`.replace('-', '−');
-  satt('matare-text', vakt.troskel === null ? `Ljudnivå ${db(vakt.niva)}. Ligg gärna still.`
-    : `Ljudnivå ${db(vakt.niva)}, spelar in över ${db(vakt.troskel)}. ${antal} hittills.`);
+  satt('matare-text', vakt.troskel === null ? 'Mikrofonen startar.'
+    : `Ljudnivå ${db(vakt.niva)}, spelar in över ${db(vakt.troskel)}. ${vakt.tal >= 0.6 ? 'Hör tal.' : `${antal}.`}`);
 }
 
 // Tänder kontrollerna i 15 sekunder när du rör skärmen.
@@ -341,7 +344,10 @@ async function borja() {
   else { await lager.lasUpp(); await oppna(); }
 
   // Service worker: sparar appens filer på telefonen så att den öppnas utan internet.
-  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  // Finns en nyare version laddas sidan om av sig själv, men aldrig mitt i natten.
+  const sw = navigator.serviceWorker;
+  if (sw?.controller) sw.addEventListener('controllerchange', () => { if (!pass) location.reload(); });
+  sw?.register('sw.js').then((r) => r.update()).catch(() => {});
 }
 
 borja();
